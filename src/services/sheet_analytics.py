@@ -19,7 +19,6 @@ from services.mightpulse_client import MightPulseClient, MightPulseError, MightP
 from services.sheet_sync import (
     sheet_link,
     INACTIVE_COLOR,
-    AT_PLAN_COLOR,
     MATCH_COLOR,
     PENDING_PLAN_COLOR,
     MISMATCH_COLOR,
@@ -62,11 +61,8 @@ LEGEND_COLORS: List[Tuple[Optional[str], str, str, str]] = [
      "At x / y, but KSHive planned them somewhere else (p_x / p_y).", "Remind them to move to p_x / p_y."),
     (MISMATCH_COLOR, "Not In Spot",
      "On the roster, but at a different position than x / y. The new position is in o_x / o_y.",
-     "Check it, then update x / y by hand."),
-    (AT_PLAN_COLOR, "Moved to planned spot",
-     "On the roster, and moved to the planned spot from KSHive: o_x / o_y = p_x / p_y. No growth still wins "
-     "over this color.",
-     "Once the move is final, update x / y to match (the row turns green)."),
+     "Check it. To accept where they are, plan them on that spot in KSHive and Write to sheet — the next "
+     "sync updates x / y. Or update x / y by hand."),
     (NOT_IN_ALLIANCE_COLOR, "Left the alliance",
      "No longer on this alliance's roster. o_tag shows where they went: a tag, \"none\" (no "
      "alliance), or \"left\" (MightPulse hasn't caught up yet). Moved below the 100 member slots "
@@ -95,7 +91,8 @@ LEGEND_COLUMNS: List[Tuple[str, str]] = [
     ("Kingdom, Current_Name, Rank, TC_Level, Power",
      "Live — refreshed from MightPulse on every sync. TC_Level shows True Gold tiers (55 = TG5, 54 = TG4.4)."),
     ("Original_Name", "The name when the member was first added. Never changed."),
-    ("Current_Tag, x, y", "Recorded values — set when the member is added, then only changed by hand."),
+    ("Current_Tag, x, y", "Recorded values — set when the member is added, then changed by hand, except: when a "
+     "member is at their KSHive planned spot (p_x / p_y), the sync sets x / y to it and clears o_x / o_y."),
     ("p_x, p_y",
      "Planned position from a KSHive layout — written when someone presses \"Write to sheet\" in KSHive; blank "
      "if the member isn't being moved. The sync never changes them, and they stay with the member's row."),
