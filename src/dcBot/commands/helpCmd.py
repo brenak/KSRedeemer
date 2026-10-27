@@ -111,7 +111,7 @@ def register_help_command(tree: app_commands.CommandTree, bot_data):
                     "Sync alliance roster sheet tabs against live MightPulse data (all tabs if `tab` omitted).\n"
                     "• `/sheet add <kingdom> <tag> [tab]`, `/sheet remove <tab>`, `/sheet list` "
                     "manage which alliance goes in which tab\n"
-                    "• Also refreshes the `Analytics` tab (TG5 pie, power & TC charts); "
+                    "• Also refreshes the `Analytics` tab (TG5+ pie, power & TC charts); "
                     "`/sheet analytics` refreshes just that\n"
                     "• Runs automatically once a day (posts a summary here)\n"
                     "• Tracks power growth: `/sheet checkpoint` right after KvK sets the baseline; "

@@ -185,7 +185,7 @@ Two kinds of columns:
   - the name column (`Current_Name`, else `Label/Name`/`Label`/`Name`)
   - `Kingdom` — so a server transfer shows where they went; the summary counts transfers
   - `Rank` (or `Alliance_Rank`) — `R1`–`R4` / `Leader`; for someone who left, their rank in their new alliance (blank if none)
-  - `TC_Level` (or `TC`) — town center level as shown in game: 1–34 as-is, then 5 levels per True Gold tier (35 = `TG1`, 36–39 = `TG1.1`–`TG1.4`, 40 = `TG2`, … 54 = `TG4.4`, 55 = `TG5`)
+  - `TC_Level` (or `TC`) — town center level as shown in game: 1–34 as-is, then 5 levels per True Gold tier (35 = `TG1`, 36–39 = `TG1.1`–`TG1.4`, 40 = `TG2`, … 69 = `TG7.4`, 70 = `TG8`)
   - `Power` — a real number (formatted `#,##0` on new tabs), so it sorts correctly
 - **Recorded** — set when the row is added, then only changed by hand: `x`, `y` and `Current_Tag`. When the live value differs, it goes into `o_x`/`o_y`/`o_tag`; when it matches again, those are cleared. The live tag is this alliance's tag while they're on its roster; otherwise their new tag, `none` (no alliance), or `left` (MightPulse hasn't caught up on where they went). Update the recorded value by hand once you've reviewed a change.
 
@@ -231,8 +231,8 @@ To spot people spending instead of saving for KvK, every real sync records each 
 
 **Analytics tab.** After every real `/sheet sync` (not dry runs), and on `/sheet analytics`, the bot rewrites an `Analytics` tab comparing **all** configured alliances — even ones not synced in that run:
 
-- a summary table, one row per alliance: Alliance, Kingdom, Members, TG5, TG4, TG3, TG2, TG1, Below TG1, Total Power, Avg Power, Top Power (TG buckets: TG5 = level 55+, TG4 = 50–54, TG3 = 45–49, TG2 = 40–44, TG1 = 35–39)
-- a **TG5 pie** (share of TG5 players by alliance), a **total power bar chart**, and a **stacked bar of town center levels** per alliance
+- a summary table, one row per alliance: Alliance, Kingdom, Members, TG8, TG7, TG6, TG5, TG4, TG3, TG2, TG1, Below TG1, Total Power, Avg Power, Top Power (TG buckets: TG8 = level 70+, TG7 = 65–69, TG6 = 60–64, TG5 = 55–59, TG4 = 50–54, TG3 = 45–49, TG2 = 40–44, TG1 = 35–39)
+- a **TG5+ pie** (share of players at TG5 or higher, by alliance), a **total power bar chart**, and a **stacked bar of town center levels** per alliance
 
 Alliances with under **5 billion** total power are left off the table and charts (a note under the table lists them). The `Analytics` tab is kept as the first tab in the spreadsheet.
 

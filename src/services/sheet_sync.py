@@ -458,7 +458,7 @@ def _live_kingdom(member: Optional[Dict[str, Any]], player: Optional[Dict[str, A
 def tc_label(level: Any) -> str:
     """Town center level as shown in game (same mapping as kingshot_web's
     formatCityLevel): 1-34 plain, then 5 levels per True Gold tier --
-    35 -> TG1, 36..39 -> TG1.1..TG1.4, 40 -> TG2, ... 54 -> TG4.4, 55 -> TG5."""
+    35 -> TG1, 36..39 -> TG1.1..TG1.4, 40 -> TG2, ... 69 -> TG7.4, 70 -> TG8."""
     try:
         n = int(level)
     except (TypeError, ValueError):

@@ -8,7 +8,7 @@ independent of each tab's column layout.
 
 Layout: a summary table (one row per alliance) plus three charts that are
 deleted and recreated on every update so their ranges always match the
-table: a TG5 pie, a total-power bar, and a stacked bar of TC levels.
+table: a TG5+ pie, a total-power bar, and a stacked bar of TC levels.
 """
 
 import asyncio
@@ -89,7 +89,7 @@ LEGEND_COLUMNS: List[Tuple[str, str]] = [
      "Members in the 100 slots (live count), then what the last sync found: matched, not in spot, "
      "inactive, left, new, and when it ran. Rewritten every sync."),
     ("Kingdom, Current_Name, Rank, TC_Level, Power",
-     "Live — refreshed from MightPulse on every sync. TC_Level shows True Gold tiers (55 = TG5, 54 = TG4.4)."),
+     "Live — refreshed from MightPulse on every sync. TC_Level shows True Gold tiers (70 = TG8, 69 = TG7.4)."),
     ("Original_Name", "The name when the member was first added. Never changed."),
     ("Current_Tag, x, y", "Recorded values — set when the member is added, then changed by hand, except: when a "
      "member is at their KSHive planned spot (p_x / p_y), the sync sets x / y to it and clears o_x / o_y."),
@@ -118,10 +118,13 @@ LEGEND_FOOTER = [
 # noted under the table), so small alliances don't clutter the comparison.
 MIN_TOTAL_POWER = 5_000_000_000
 
-# TC buckets for the stacked bar, highest first. TG5 counts 55+ so a future
-# TG6 isn't silently dropped.
+# TC buckets for the stacked bar, highest first. TG8 counts 70+ so a future
+# TG9 isn't silently dropped.
 TC_BUCKETS: List[Tuple[str, int, Optional[int]]] = [
-    ("TG5", 55, None),
+    ("TG8", 70, None),
+    ("TG7", 65, 69),
+    ("TG6", 60, 64),
+    ("TG5", 55, 59),
     ("TG4", 50, 54),
     ("TG3", 45, 49),
     ("TG2", 40, 44),
@@ -135,10 +138,13 @@ ALLIANCE_SLOTS = 100            # most members an alliance can have
 # chart's white background). Each is >= 5:1 against white, and the white
 # count printed on each segment is >= 5:1 against it (WCAG AA).
 ACTIVITY_COLORS = ("2e7d32", "1f6fb2", "616161", "806a45")   # active, no growth, inactive, open slots
-# Town center tier colors, TG5 -> Below TG1 (deeper = higher tier). White
+# Town center tier colors, TG8 -> Below TG1 (warmer = higher tier). White
 # counts on each segment are >= 5:1 (WCAG AA) -- black on Sheets' default
 # bright colors was readable but harsh.
-TC_COLORS = ("6a1b9a", "3949ab", "1565c0", "00796b", "2e7d32", "616161")
+TC_COLORS = ("b71c1c", "ad1457", "6a1b9a", "3949ab", "1565c0", "00796b", "2e7d32", "5d4037", "616161")
+# The pie counts every player at TG5 or above, so reaching TG6+ doesn't
+# drop someone out of it.
+PIE_BUCKETS = ("TG8", "TG7", "TG6", "TG5")
 HEADER = (["Alliance", "Kingdom", "Members"] + [b[0] for b in TC_BUCKETS]
           + ["Total Power", "Avg Power", "Top Power", "Median Growth %"])
 COL = {h: i for i, h in enumerate(HEADER)}
@@ -272,7 +278,7 @@ def _rows_for(px: int) -> int:
 
 def chart_layout(first_chart_row: int, col_widths: Dict[int, int]) -> Dict[str, Tuple[int, int, int]]:
     """(anchor row, anchor column, x offset within that column) per chart.
-    Rows: TG5 pie | power | activity pie, then TC stacked, then growers --
+    Rows: TG5+ pie | power | activity pie, then TC stacked, then growers --
     each row anchored on its own. The 2nd and 3rd charts are anchored to
     the column where their x position falls (column widths are set
     explicitly, so they're known), leaving only a small in-column offset."""
@@ -320,12 +326,12 @@ def chart_requests(sheet_id: int, rows: int, first_chart_row: int, growers: int 
     def series(name: str) -> Dict[str, Any]:
         return {"sourceRange": {"sources": [_grid(sheet_id, COL[name], rows)]}}
 
-    # TG5 pie: from its hidden block ("1MK: 42" labels -- the API can't
+    # TG5+ pie: from its hidden block ("1MK: 42" labels -- the API can't
     # print values on slices), same row order as the table so the slice
     # colors still match the other charts. Falls back to the table.
     pie_label_col, pie_value_col = (tg5_col, tg5_col + 1) if tg5_col is not None else (COL["Alliance"], COL["TG5"])
     tg5_pie = {
-        "title": "TG5 players by alliance",
+        "title": "TG5+ players by alliance",
         "hiddenDimensionStrategy": "SHOW_ALL",
         "pieChart": {
             "legendPosition": "RIGHT_LEGEND",
@@ -569,10 +575,11 @@ def write_analytics(stats: List[AllianceStats], notes: List[str], growers: Optio
         for label, tab in pairs if tab in latest]
     if len(activity) == 1:
         activity = []
-    # TG5 pie labels with counts; TC buckets with zeros blank (chart copies;
+    # TG5+ pie labels with counts; TC buckets with zeros blank (chart copies;
     # the table keeps its numbers).
-    tg5_block = [["Alliance", "TG5"]] + [[f"{st.label}: {st.buckets.get('TG5', 0)}", st.buckets.get("TG5", 0)]
-                                         for st in stats] if stats else []
+    pie_counts = [sum(st.buckets.get(b, 0) for b in PIE_BUCKETS) for st in stats]
+    tg5_block = [["Alliance", "TG5+"]] + [[f"{st.label}: {n}", n]
+                                          for st, n in zip(stats, pie_counts)] if stats else []
     tc_block = [["Alliance"] + [b[0] for b in TC_BUCKETS]] + [
         [st.label] + [st.buckets.get(b[0], 0) or "" for b in TC_BUCKETS] for st in stats] if stats else []
     # Hidden chart-data blocks, left to right after the growers series.
