@@ -20,6 +20,7 @@ services:
       # KSHive plan links in sheet sync messages (same token as KSHive's env)
       - KSHIVE_URL=${KSHIVE_URL:-https://kshive.duckdns.org}
       - KSHIVE_BOT_TOKEN=${KSHIVE_BOT_TOKEN:-}
+      - KSHIVE_SECRETS_KEY=${KSHIVE_SECRETS_KEY:-}
     volumes:
       - kingshot-data:/app/data
       - ./secrets:/app/secrets:ro
