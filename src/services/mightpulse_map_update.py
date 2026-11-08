@@ -27,7 +27,7 @@ from typing import Any, Dict, List, Optional
 import aiohttp
 
 SITE = "https://mightpulse.com"
-HTTP_TIMEOUT_SECONDS = 30
+HTTP_TIMEOUT_SECONDS = 60
 # How long a sync waits for a requested update to finish before going on.
 MAX_WAIT_SECONDS = 600
 POLL_SECONDS = 15

@@ -19,7 +19,7 @@ import aiohttp
 from config.config import MIGHTPULSE_API_KEY
 
 API_BASE = "https://api.mightpulse.com/v1"
-HTTP_TIMEOUT_SECONDS = 30  # per request; MightPulse is sometimes slow, not down
+HTTP_TIMEOUT_SECONDS = 60  # per request; MightPulse is sometimes slow, not down
 
 # 60 requests/minute limit -- keep a little headroom.
 MIN_REQUEST_INTERVAL_SECONDS = 1.1
