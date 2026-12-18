@@ -76,7 +76,6 @@ class MightPulseClient:
         if not self.configured():
             raise MightPulseError("MIGHTPULSE_API_KEY not configured")
 
-        session = await self._get_session()
         url = f"{API_BASE}{path}"
         query = {k: v for k, v in params.items() if v is not None}
 
@@ -89,6 +88,9 @@ class MightPulseClient:
                     await asyncio.sleep(wait)
                 self._last_request_at = time.monotonic()
 
+                # Fetched per attempt (after any lock wait / backoff) so a
+                # session closed in the meantime is replaced, not reused.
+                session = await self._get_session()
                 try:
                     async with session.get(url, params=query) as resp:
                         if resp.status == 429:
@@ -110,10 +112,14 @@ class MightPulseClient:
                         if not isinstance(data, dict):
                             raise MightPulseError("MightPulse returned an unexpected response")
                         return data
-                except (asyncio.TimeoutError, aiohttp.ClientError) as exc:
+                except (asyncio.TimeoutError, aiohttp.ClientError, RuntimeError) as exc:
                     # A timeout has no message at all -- it used to surface as
                     # a bare "error: " with nothing after it. Retry once, then
                     # report it like any other MightPulse failure.
+                    # RuntimeError = aiohttp's "Session is closed"; the retry
+                    # gets a fresh session from _get_session.
+                    if isinstance(exc, RuntimeError) and "closed" not in str(exc).lower():
+                        raise
                     if isinstance(exc, asyncio.TimeoutError):
                         what = f"didn't answer within {HTTP_TIMEOUT_SECONDS}s"
                     else:

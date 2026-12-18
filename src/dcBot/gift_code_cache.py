@@ -168,7 +168,11 @@ class GiftCodeCacheManager:
                     is_valid = self._is_code_valid(code_obj)
                     was_new = code not in cache
                     is_manually_expired = cache.get(code, {}).get("manually_expired", False)
+                    # Seen before but its auto-redeem never finished (crash,
+                    # exception, rate limit) -- try it again this run.
+                    was_pending = cache.get(code, {}).get("pending_redeem", False)
                     source = "wiki" if code_obj.get("_source") == "wiki" else "api"
+                    needs_redeem = (was_new or was_pending) and is_valid and not is_manually_expired
 
                     cache[code] = {
                         "status": "invalid" if is_manually_expired else ("valid" if is_valid else "invalid"),
@@ -176,9 +180,10 @@ class GiftCodeCacheManager:
                         "last_checked": current_time,
                         "source": source,
                         **({"manually_expired": True} if is_manually_expired else {}),
+                        **({"pending_redeem": True} if needs_redeem else {}),
                     }
 
-                    if was_new and is_valid and not is_manually_expired:
+                    if needs_redeem:
                         new_codes.append(code)
 
                 # --- Invalidate codes that have disappeared from their source ---
@@ -198,31 +203,55 @@ class GiftCodeCacheManager:
 
                 # --- Auto-redeem new codes ---
                 if new_codes:
+                    # Persist pending_redeem now, so an exception or restart
+                    # past this point retries these codes next run.
+                    self.save_data(self.bot_data)
+
                     # Only spend MightPulse quota when a code actually drops:
                     # sync tracked alliances (registers new members) and
                     # refresh everyone's name/kingdom/alliance *before*
                     # redeeming, so a player who transferred is redeemed
-                    # against their new kingdom.
-                    sync_report = await refresh_all_players(
-                        self.bot_data, self.mightpulse_client, add_new_members=True
-                    )
-                    self.save_data(self.bot_data)
-                    if sync_report.changed():
-                        print("💾 MightPulse refresh: " + " | ".join(sync_report.summary_lines()))
+                    # against their new kingdom. Best-effort: a MightPulse
+                    # failure must not stop the redemption itself.
+                    sync_report = None
+                    try:
+                        sync_report = await refresh_all_players(
+                            self.bot_data, self.mightpulse_client, add_new_members=True
+                        )
+                        self.save_data(self.bot_data)
+                        if sync_report.changed():
+                            print("💾 MightPulse refresh: " + " | ".join(sync_report.summary_lines()))
+                    except Exception as e:
+                        print(f"⚠️ MightPulse refresh failed before auto-redeem, redeeming anyway: {e}")
 
                     players = self.bot_data.get("players", [])
+                    if not players:
+                        for code in new_codes:
+                            cache[code].pop("pending_redeem", None)
                     if players:
                         print(f"🎁 Found {len(new_codes)} new code(s). Auto-redeeming for {len(players)} player(s)...")
                         redeemed_codes = self.bot_data.setdefault("redeemed_codes", {})
                         # code -> (players who got it, why the run stopped early or "")
                         outcomes: Dict[str, Tuple[int, str]] = {}
+                        # codes at least one player got on *this* run (a retry
+                        # that redeems nobody new isn't announced again)
+                        fresh_codes: set = set()
 
                         for code in new_codes:
-                            await asyncio.sleep(random.uniform(5, 10))
-                            result = await redeem_giftcode_for_all_players(players, code)
-
                             code_list = redeemed_codes.setdefault(code, [])
-                            got_it, stopped = 0, ""
+                            # On a retry of a pending code, skip players who
+                            # already got it on the interrupted run.
+                            already = set(code_list)
+                            todo = [p for p in players if p.get("player_id") not in already]
+                            got_it = len(players) - len(todo)
+                            stopped = ""
+                            rate_limited = False
+
+                            result = []
+                            if todo:
+                                await asyncio.sleep(random.uniform(5, 10))
+                                result = await redeem_giftcode_for_all_players(todo, code)
+
                             for item in result or []:
                                 error_code = item.get("errorCode", "")
 
@@ -239,16 +268,22 @@ class GiftCodeCacheManager:
                                     break
 
                                 if error_code == "RATE_LIMITED":
+                                    rate_limited = True
                                     stopped = "Rate limited — the rest will be picked up on the next check/catchup."
                                     print(f"🚦 Gift code [{code}] auto-redeem rate limited — remaining players will be picked up on the next check/catchup.")
                                     break
 
                                 if item.get("success"):
                                     got_it += 1
+                                    fresh_codes.add(code)
                                     player_id = item.get("player_id")
                                     if player_id and player_id not in code_list:
                                         code_list.append(player_id)
                             outcomes[code] = (got_it, stopped)
+                            # Done unless rate limited -- then the next check
+                            # picks up the players not reached yet.
+                            if not rate_limited:
+                                cache[code].pop("pending_redeem", None)
                             print(f"🎁 [{code}] redeemed for {got_it}/{len(players)} player(s)"
                                   + (f" — stopped: {stopped}" if stopped else ""))
 
@@ -257,16 +292,18 @@ class GiftCodeCacheManager:
 
                         # New alliance members just got the new code(s) above;
                         # give them every other active code too.
-                        onboard_lines = await onboard_new_members(
-                            self.bot_data, sync_report.added, self.save_data
-                        )
+                        onboard_lines = []
+                        if sync_report is not None:
+                            onboard_lines = await onboard_new_members(
+                                self.bot_data, sync_report.added, self.save_data
+                            )
 
                         # Send Discord notification -- only for codes at least
                         # one player actually got. A code nobody could redeem
                         # (claim limit already reached, expired) isn't
                         # announced: people shared those outside the bot and
                         # they didn't work.
-                        announce = [c for c in new_codes if outcomes.get(c, (0, ""))[0] > 0]
+                        announce = [c for c in new_codes if c in fresh_codes]
                         if not announce:
                             print(f"🔕 Not announcing {', '.join(new_codes)}: no player could redeem "
                                   f"{'it' if len(new_codes) == 1 else 'them'}.")
@@ -288,7 +325,7 @@ class GiftCodeCacheManager:
                                         f"🎁 **New Gift Code{'s' if len(announce) > 1 else ''}!**\n"
                                         + "\n".join(lines)
                                     )
-                                    extra = sync_report.summary_lines() + onboard_lines
+                                    extra = (sync_report.summary_lines() if sync_report else []) + onboard_lines
                                     if extra:
                                         message += "\n\n" + "\n".join(extra)
                                     if len(message) > 1900:

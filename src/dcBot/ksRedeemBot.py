@@ -89,9 +89,10 @@ def init_bot(token: str) -> tuple[discord.Client, MightPulseClient]:
         await tree.sync(guild=guild)
         print(f"✅ Logged in as {client.user} · commands synced")
 
-    @client.event
-    async def on_disconnect():
-        await mightpulse_client.close()
+    # No on_disconnect close: gateway disconnects are routine (discord.py
+    # reconnects by itself), and closing the shared MightPulse session there
+    # killed in-flight requests with "Session is closed". start_bot's finally
+    # closes it on real shutdown.
 
     return client, mightpulse_client
 
